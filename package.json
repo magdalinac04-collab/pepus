@@ -1,0 +1,9 @@
+{
+  "name": "pepeupz-server",
+  "version": "1.0.0",
+  "description": "PepeUpz mini app + сервер заявок на вывод подарков",
+  "main": "server.js",
+  "scripts": { "start": "node server.js", "dev": "DEV_MODE=true node server.js" },
+  "engines": { "node": ">=18" },
+  "dependencies": { "express": "^4.19.2" }
+}

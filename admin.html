@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>PepeUpz — Админ-панель</title>
+<style>
+  :root{--bg:#1d1b2b;--card:#2a2740;--line:rgba(255,255,255,.1);--accent:#a72bdf;--text:#fff;--muted:#b9b3cf;--ok:#3ddc84;--bad:#ff5a5a}
+  *{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}
+  body{background:var(--bg);color:var(--text);min-height:100vh;padding:16px;max-width:720px;margin:0 auto}
+  h1{font-size:20px;margin-bottom:14px}
+  .tabs{display:flex;gap:8px;margin-bottom:14px}
+  .tab{flex:1;padding:11px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--muted);font-weight:700;font-size:14px;cursor:pointer}
+  .tab.active{background:linear-gradient(120deg,#8a3bff,#c13bff);color:#fff;border-color:transparent}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+  .card.done{opacity:.85}
+  .row{display:flex;gap:10px;align-items:center}
+  .ico{font-size:34px;width:48px;text-align:center}
+  .title{font-size:15px;line-height:1.35}
+  .title b{color:#f3d6ff}
+  .meta{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.5}
+  .btns{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+  .btn{flex:1;min-width:130px;text-align:center;text-decoration:none;border:0;border-radius:11px;padding:11px 10px;font-weight:700;font-size:13px;cursor:pointer;color:#fff}
+  .btn.profile{background:#2b8cff}
+  .btn.reject{background:#4b2a38;color:#ff9d9d}
+  .btn.close{background:#1f6b45}
+  .badge{display:inline-flex;gap:6px;align-items:center;font-weight:800;font-size:14px;margin-top:10px}
+  .badge.ok{color:var(--ok)}.badge.bad{color:var(--bad)}
+  .empty{text-align:center;color:var(--muted);padding:40px 10px}
+  .login{max-width:360px;margin:20vh auto;text-align:center}
+  .login input{width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:#fff;margin:12px 0;font-size:15px}
+  .login .btn{width:100%;background:var(--accent)}
+  .err{color:var(--bad);font-size:13px;min-height:18px}
+
+  .search{display:flex;gap:8px;margin-bottom:12px}
+  .search input,.field{flex:1;min-width:0;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:#fff;font-size:15px;outline:none}
+  .search input:focus,.field:focus{border-color:var(--accent)}
+  .btn.go{background:var(--accent);flex:0 0 auto;min-width:90px}
+  .ulist .card{cursor:pointer}
+  .av{width:54px;height:54px;border-radius:50%;flex:0 0 54px;background:linear-gradient(135deg,#8a3bff,#c13bff);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:22px;overflow:hidden}
+  .av img{width:100%;height:100%;object-fit:cover}
+  .uname{font-weight:800;font-size:16px}
+  .usub{color:var(--muted);font-size:13px}
+  .bal{font-size:26px;font-weight:900;color:var(--gold,#ffd700);margin:12px 0 2px}
+  .pend{font-size:12px;color:#ffb74d}
+  .sec{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+  .sec h3{font-size:14px;margin-bottom:10px;color:#f3d6ff}
+  .inv{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+  .it{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:12px;padding:8px;text-align:center;position:relative}
+  .it img{width:44px;height:44px;object-fit:contain}
+  .it .ie{font-size:30px;height:44px;line-height:44px}
+  .it .in{font-size:12px;margin-top:4px;word-break:break-word}
+  .it .iv{font-size:12px;color:var(--gold,#ffd700);font-weight:700}
+  .it .x{margin-top:6px;width:100%;border:0;border-radius:8px;padding:6px;background:#4b2a38;color:#ff9d9d;font-weight:700;font-size:12px;cursor:pointer}
+  .it.rm{opacity:.5}
+  .logi{font-size:12px;color:var(--muted);padding:5px 0;border-bottom:1px solid var(--line)}
+  .back{background:none;border:0;color:var(--muted);font-size:14px;cursor:pointer;margin-bottom:10px}
+  .two{display:flex;gap:8px;margin-top:8px}
+  .btn.add{background:#1f6b45}.btn.sub{background:#6b2a2a}
+  .note{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.4}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+(function(){
+  const app=document.getElementById('app');
+  let token=localStorage.getItem('pepeAdminToken')||'';
+  let tab='open', counts={open:0,closed:0}, timer=null, lastOpen=-1;
+  let uq='', ulist=null, ucur=null, catalog=null, catP=null;
+
+  const el=(t,c,txt)=>{const e=document.createElement(t);if(c)e.className=c;if(txt!=null)e.textContent=txt;return e};
+  const fmt=ts=>new Date(ts).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+
+  async function api(path,method){
+    const r=await fetch(path,{method:method||'GET',headers:{'x-admin-token':token}});
+    if(r.status===401){logout();throw new Error('auth');}
+    return r.json();
+  }
+  function logout(){localStorage.removeItem('pepeAdminToken');token='';clearInterval(timer);renderLogin('Неверный токен');}
+
+  function renderLogin(msg){
+    app.replaceChildren();
+    const box=el('div','login');
+    box.append(el('h1','','🔐 Админ-панель'));
+    const inp=el('input');inp.type='password';inp.placeholder='ADMIN_TOKEN';
+    const btn=el('button','btn','Войти');
+    const err=el('div','err',msg||'');
+    const go=()=>{token=inp.value.trim();if(!token)return;localStorage.setItem('pepeAdminToken',token);start();};
+    btn.onclick=go;inp.onkeydown=e=>{if(e.key==='Enter')go()};
+    box.append(inp,btn,err);app.append(box);
+  }
+
+  function renderShell(){
+    app.replaceChildren();
+    app.append(el('h1','','🎁 Заявки на вывод'));
+    const tabs=el('div','tabs');tabs.id='tabs';
+    const t1=el('button','tab'+(tab==='open'?' active':''),`Активные (${counts.open})`);
+    const t2=el('button','tab'+(tab==='closed'?' active':''),`Закрытые заявки (${counts.closed})`);
+    const t3=el('button','tab'+(tab==='users'?' active':''),'👥 Игроки');
+    t1.onclick=()=>{tab='open';load();};t2.onclick=()=>{tab='closed';load();};t3.onclick=()=>{tab='users';load();};
+    tabs.append(t1,t2,t3);app.append(tabs);
+    const list=el('div');list.id='list';app.append(list);
+  }
+
+  async function act(id,what){
+    if(what==='reject'&&!confirm('Отклонить заявку? Предмет вернётся пользователю.'))return;
+    try{const r=await api(`/api/admin/withdrawals/${id}/${what}`,'POST');if(r.error)alert('Ошибка: '+r.error);}catch(_){}
+    load();
+  }
+
+  function card(w){
+    const c=el('div','card'+(w.status!=='pending'?' done':''));
+    const top=el('div','row');
+    top.append(el('div','ico',w.item.icon||'🎁'));
+    const t=el('div','title');
+    t.append('Пользователь хочет вывести ');
+    t.append(Object.assign(el('b'),{textContent:w.item.name}));
+    t.append(` (${w.item.value} ★)`);
+    top.append(t);c.append(top);
+
+    const meta=el('div','meta');
+    const who=`${w.user.name}${w.user.username?' @'+w.user.username:''} · id ${w.user.id}`;
+    meta.append(el('div','','👤 Заявитель: '+who));
+    meta.append(el('div','',w.recipient.mode==='gift'?`🎯 Получатель подарка: @${w.recipient.username}`:'🎯 Получатель: сам заявитель'));
+    meta.append(el('div','',`#${w.id} · создана ${fmt(w.createdAt)}`+(w.closedAt?` · обработана ${fmt(w.closedAt)}`:'')));
+    c.append(meta);
+
+    if(w.status==='pending'){
+      const b=el('div','btns');
+      const p=el('a','btn profile','👤 Перейти в профиль');p.href=w.recipient.profileUrl;p.target='_blank';p.rel='noopener';
+      b.append(p);
+      if(w.recipient.mode==='gift'){
+        const p2=el('a','btn profile','🙋 Профиль заявителя');p2.href=w.user.profileUrl;p2.target='_blank';p2.rel='noopener';b.append(p2);
+      }
+      const rj=el('button','btn reject','❌ Отклонить заявку');rj.onclick=()=>act(w.id,'reject');
+      const cl=el('button','btn close','✅ Закрыть заявку');cl.onclick=()=>act(w.id,'close');
+      b.append(rj,cl);c.append(b);
+    }else{
+      c.append(w.status==='closed'?el('div','badge ok','✅ Закрыта'):el('div','badge bad','❌ Отклонена'));
+    }
+    return c;
+  }
+
+  async function load(){
+    if(tab==='users'){ if(!document.getElementById('list')||document.querySelector('.tab.active')?.textContent.indexOf('Игроки')===-1){renderShell();renderUsers();} return; }
+    let data;
+    try{data=await api('/api/admin/withdrawals?tab='+(tab==='closed'?'closed':'open'));}catch(e){return;}
+    counts=data.counts;
+    renderShell();
+    const list=document.getElementById('list');
+    if(!data.withdrawals.length)list.append(el('div','empty',tab==='open'?'Новых заявок нет':'Закрытых заявок пока нет'));
+    data.withdrawals.forEach(w=>list.append(card(w)));
+    if(lastOpen>=0&&counts.open>lastOpen){document.title='🔔 Новая заявка!';setTimeout(()=>document.title='PepeUpz — Админ-панель',4000);}
+    lastOpen=counts.open;
+  }
+
+
+  // ---------------- Игроки ----------------
+  const rarityOf=v=>v<150?'common':v<400?'uncommon':v<1500?'rare':v<6000?'epic':v<30000?'legendary':'mythic';
+  const fmtn=n=>Number(n||0).toLocaleString('ru-RU');
+  const ago=ts=>{if(!ts)return 'никогда';const m=Math.floor((Date.now()-ts)/60000);if(m<1)return 'только что';if(m<60)return m+' мин назад';const h=Math.floor(m/60);if(h<24)return h+' ч назад';return fmt(ts);};
+
+  function avatar(u){
+    const a=el('div','av',(u.name||u.username||'?').trim().charAt(0).toUpperCase());
+    if(u.photo){const i=new Image();i.referrerPolicy='no-referrer';i.alt='';i.onload=()=>a.replaceChildren(i);i.src=u.photo;}
+    return a;
+  }
+
+  async function uapi(path,method,body){
+    const r=await fetch(path,{method:method||'GET',headers:{'x-admin-token':token,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+    if(r.status===401){logout();throw new Error('auth');}
+    return r.json();
+  }
+
+  function renderUsers(){
+    const list=document.getElementById('list');list.replaceChildren();
+    if(ucur){renderUser(list);return;}
+    const sr=el('div','search');
+    const inp=el('input');inp.placeholder='Введите username игрока';inp.value=uq;inp.autocapitalize='off';
+    const b=el('button','btn go','Найти');
+    const go=async()=>{uq=inp.value.trim();if(!uq)return;const r=await uapi('/api/admin/users?q='+encodeURIComponent(uq));ulist=r.users||[];
+      if(ulist.length===1){openUser(ulist[0].id);return;}
+      renderUsers();};
+    b.onclick=go;inp.onkeydown=e=>{if(e.key==='Enter')go();};
+    sr.append(inp,b);list.append(sr);
+    list.append(Object.assign(el('div','note'),{textContent:'Здесь видны игроки, которые открывали приложение после обновления. Ищите по @username, имени или Telegram ID.'}));
+    if(ulist){
+      const box=el('div','ulist');
+      if(!ulist.length)box.append(el('div','empty','Никого не найдено'));
+      ulist.forEach(u=>{
+        const c=el('div','card');const r=el('div','row');
+        const i=el('div');i.append(el('div','uname',u.name||'Без имени'),el('div','usub',(u.username?'@'+u.username:'без юзернейма')+' · '+fmtn(u.balance)+' ★'));
+        r.append(avatar(u),i);c.append(r);c.onclick=()=>openUser(u.id);box.append(c);
+      });
+      list.append(box);
+    }
+  }
+
+  async function openUser(id){
+    const r=await uapi('/api/admin/users/'+id);
+    if(r.error){alert('Игрок не найден');return;}
+    ucur=r.user;renderUsers();
+  }
+  async function refreshUser(){ if(!ucur)return; const r=await uapi('/api/admin/users/'+ucur.id); if(r.user){ucur=r.user;renderUsers();} }
+
+  function renderUser(list){
+    const u=ucur;
+    const bk=el('button','back','← К поиску');bk.onclick=()=>{ucur=null;renderUsers();};
+    list.append(bk);
+    const c=el('div','card');
+    const top=el('div','row');
+    const i=el('div');
+    i.append(el('div','uname',u.name||'Без имени'),el('div','usub',u.username?'@'+u.username:'без юзернейма'),el('div','usub','ID '+u.id));
+    top.append(avatar(u),i);c.append(top);
+
+    c.append(el('div','bal',fmtn(u.balance)+' ★'));
+    if(u.pendingDelta)c.append(el('div','pend','⏳ ждёт применения: '+(u.pendingDelta>0?'+':'')+fmtn(u.pendingDelta)+' ★'));
+    c.append(el('div','note','Последняя синхронизация: '+ago(u.lastSync)+'. Изменения применятся, когда игрок откроет приложение (обычно до 10 секунд).'));
+
+    // баланс
+    const sb=el('div','sec');sb.append(el('h3','','Баланс'));
+    const amt=el('input','field');amt.type='number';amt.min='1';amt.placeholder='Сумма, ★';amt.inputMode='numeric';
+    const two=el('div','two');
+    const add=el('button','btn add','＋ Пополнить');const sub=el('button','btn sub','− Списать');
+    const doBal=async op=>{const a=Math.floor(Number(amt.value));if(!(a>=1)){alert('Введите сумму');return;}
+      if(op==='sub'&&!confirm('Списать '+fmtn(a)+' ★ у '+(u.name||u.username)+'?'))return;
+      const r=await uapi('/api/admin/users/'+u.id+'/balance','POST',{op,amount:a});
+      if(r.error){alert('Ошибка: '+r.error);return;}ucur=r.user;renderUsers();};
+    add.onclick=()=>doBal('add');sub.onclick=()=>doBal('sub');
+    two.append(add,sub);sb.append(amt,two);c.append(sb);
+
+    // инвентарь
+    const si=el('div','sec');si.append(el('h3','','Инвентарь ('+u.inventory.length+')'));
+    const gr=el('div','inv');
+    const removing=new Set(u.pending.filter(p=>p.type==='item_remove').map(p=>p.itemId));
+    if(!u.inventory.length)si.append(el('div','note','Инвентарь пуст'));
+    u.inventory.forEach(it=>{
+      const d=el('div','it'+(removing.has(it.id)?' rm':''));
+      const ic=el('div','ie',it.icon||'🎁');d.append(ic);
+      if(catalog){const g=catalog.find(x=>x.name===it.name);if(g&&g.img){const im=new Image();im.onload=()=>ic.replaceChildren(im);im.src=g.img;}}
+      d.append(el('div','in',it.name),el('div','iv',fmtn(it.value)+' ★'));
+      const x=el('button','x',removing.has(it.id)?'⏳ удаляется':'🗑 Удалить');
+      x.disabled=removing.has(it.id);
+      x.onclick=async()=>{if(!confirm('Удалить «'+it.name+'» у игрока?'))return;
+        const r=await uapi('/api/admin/users/'+u.id+'/items/remove','POST',{itemId:it.id});
+        if(r.error){alert('Ошибка: '+r.error);return;}ucur=r.user;renderUsers();};
+      d.append(x);gr.append(d);
+    });
+    si.append(gr);c.append(si);
+
+    // выдать предмет
+    const sa=el('div','sec');sa.append(el('h3','','Выдать предмет'));
+    const nm=el('input','field');nm.placeholder='Название предмета (начните вводить)';nm.setAttribute('list','cat-list');
+    const dl=el('datalist');dl.id='cat-list';
+    const vl=el('input','field');vl.type='number';vl.placeholder='Цена, ★';vl.style.marginTop='8px';
+    const pv=el('div','note','Загружаю каталог предметов…');
+    const fillCat=()=>{ if(!catalog)return; dl.replaceChildren(...catalog.map(g=>{const o=el('option');o.value=g.name;o.label=fmtn(g.value)+' ★';return o;})); pv.textContent='В каталоге '+catalog.length+' предметов. Выберите из списка или введите свой предмет вручную.'; };
+    loadCatalog().then(()=>{fillCat();});
+    nm.oninput=()=>{const g=catalog&&catalog.find(x=>x.name===nm.value);if(g){vl.value=g.value;}};
+    const give=el('button','btn add','🎁 Выдать предмет');give.style.marginTop='8px';give.style.width='100%';
+    give.onclick=async()=>{const name=nm.value.trim(),value=Math.floor(Number(vl.value));
+      if(!name||!(value>=0)||vl.value===''){alert('Укажите название и цену');return;}
+      const g=catalog&&catalog.find(x=>x.name===name);
+      const r=await uapi('/api/admin/users/'+u.id+'/items','POST',{item:{name,value,icon:'🎁',rarity:rarityOf(value)}});
+      if(r.error){alert('Ошибка: '+r.error);return;}ucur=r.user;renderUsers();};
+    sa.append(nm,dl,vl,give,pv);c.append(sa);
+
+    // журнал
+    const sl=el('div','sec');sl.append(el('h3','','Действия администратора'));
+    if(!u.log.length)sl.append(el('div','note','Пока ничего'));
+    u.log.forEach(e=>sl.append(el('div','logi',fmt(e.at)+' · '+e.text+(e.applied?' · ✓ применено':' · ⏳ ждёт игрока'))));
+    c.append(sl);
+
+    const rf=el('button','btn go','↻ Обновить');rf.style.marginTop='14px';rf.onclick=refreshUser;c.append(rf);
+    list.append(c);
+  }
+
+  function loadCatalog(){
+    if(catP)return catP;
+    catP=new Promise(res=>{
+      const f=document.createElement('iframe');f.style.cssText='position:absolute;width:0;height:0;border:0;visibility:hidden';
+      f.src='/?nosync=1';document.body.appendChild(f);
+      let n=0;const t=setInterval(()=>{n++;
+        try{const T=f.contentWindow.PEPE_TIERS;
+          if(T&&T.length){clearInterval(t);const m=new Map();
+            T.forEach(ti=>(ti.items||[]).forEach(g=>{if(g&&g.name&&Number(g.value)>=0&&!m.has(g.name))m.set(g.name,{name:g.name,value:Number(g.value),img:g.img||g.url||''});}));
+            catalog=[...m.values()].sort((a,b)=>a.value-b.value);res(catalog);setTimeout(()=>f.remove(),800);}
+        }catch(e){}
+        if(n>120){clearInterval(t);catalog=[];res(catalog);}
+      },500);
+    });
+    return catP;
+  }
+
+  function start(){
+    load();clearInterval(timer);timer=setInterval(()=>{if(tab!=='users')load();},5000);
+  }
+  token?start():renderLogin();
+})();
+</script>
+</body>
+</html>
